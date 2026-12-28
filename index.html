@@ -6,6 +6,8 @@
 *{box-sizing:border-box}body{font-family:sans-serif;background:#eef7f0;margin:0;padding:92px 0 30px}
 .page{display:none;padding:15px}.btn{background:linear-gradient(45deg,#00c853,#00e676);color:#fff;border:0;padding:14px;width:100%;border-radius:14px;font-size:17px;font-weight:bold;margin-top:12px}
 .btn2{background:#e94560}.btn3{background:#f39c12;color:#000}.btn4{background:transparent;border:2px solid #00c853;color:#00a152}
+.dlBtn{display:block;text-align:center;background:linear-gradient(45deg,#0f2027,#00695c);color:#ffd700;padding:16px;width:100%;border-radius:14px;font-size:18px;font-weight:bold;margin-top:18px;text-decoration:none;box-shadow:0 8px 25px rgba(0,0,0,.25)}
+.dlNote{text-align:center;color:#888;font-size:13px;margin:8px 0 0}
 input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-size:16px;margin:6px 0}
 .card{background:#fff;padding:18px;border-radius:20px;margin:14px 0;box-shadow:0 6px 20px rgba(0,0,0,.08)}
 .spinner{display:inline-block;width:20px;height:20px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
@@ -92,7 +94,9 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 <div class="authCard"><h3>স্বাগতম 👋</h3>
 <input id="loginMobile" placeholder="📱 মোবাইল নম্বর / Gmail"><input id="loginPass" type="password" placeholder="🔒 পাসওয়ার্ড">
 <button class="btn" onclick="login(this)">লগইন</button><p>অ্যাকাউন্ট নাই?</p>
-<button class="btn btn4" onclick="show('registerPage')">রেজিস্ট্রেশন করো</button></div></div></div>
+<button class="btn btn4" onclick="show('registerPage')">রেজিস্ট্রেশন করো</button>
+<a class="dlBtn" href="https://github.com/ridoy552317-netizen/halal.income/releases/download/v1.0/app-release.apk">📱 অ্যাপ ডাউনলোড করুন</a>
+<p class="dlNote">Android অ্যাপ • মাত্র 1.12 MB</p></div></div></div>
 <div id="registerPage" class="page"><div class="auth">
 <img class="logoImg" src="logo.png"><h1>Halal Income</h1><p class="sub">নতুন অ্যাকাউন্ট খোলো</p>
 <div class="authCard"><h3>রেজিস্ট্রেশন</h3>
@@ -104,6 +108,8 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 <div id="homePage" class="page">
 <div class="header"><div class="headerTop"><h2 style="margin:0">🎲 Halal Income</h2><div class="wallet balanceText">৳ 0</div></div><p>স্বাগতম, <b id="welcomeName"></b> 👋</p></div>
 <div class="banner"><h2 style="margin:0">🏆 প্রতিদিন লুডু টুর্নামেন্ট!</h2><p>জিতলেই বিকাশে টাকা</p></div>
+<a class="dlBtn" href="https://github.com/ridoy552317-netizen/halal.income/releases/download/v1.0/app-release.apk">📱 অ্যাপ ডাউনলোড করুন</a>
+<p class="dlNote">Android অ্যাপ • মাত্র 1.12 MB</p>
 <h3>🔥 আজকের ম্যাচ</h3><div id="matchList"></div></div>
 <div id="rulesPage" class="page">
 <div class="header"><h2 style="margin:0"><span class="back" onclick="show('homePage')">←</span><span id="rulesTitle">🎮 ম্যাচের রুলস</span></h2><p id="rulesInfo"></p></div>
