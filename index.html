@@ -76,7 +76,7 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 .adminBtns button{flex:1;border:0;padding:14px;border-radius:14px;color:#fff;font-size:16px;font-weight:bold}
 .approveBtn{background:#00c853}.rejectBtn{background:#e94560}
 </style></head><body>
-<div id="splash"><img class="splashLogo" src="logo.png"><h1>Halal Income</h1><p>লুডু খেলুন টাকা জিতুন</p><div class="loadBar"><div class="loadFill"></div></div><p>🔴 🟢 🟡 🔵</p></div>
+<div id="splash"><img class="splashLogo" src="logo.png"><h1>Halal Income</h1><p>লুডু খেলে টাকা জিতো</p><div class="loadBar"><div class="loadFill"></div></div><p>🔴 🟢 🟡 🔵</p></div>
 <div id="popup"><div class="popupCard">
 <div class="popupIcon">✓</div>
 <h2 id="popupTitle"></h2><p id="popupText"></p>
@@ -247,7 +247,9 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 <div id="adminMatchList"></div>
 <button class="btn btn2" onclick="loading(this,logout)">লগআউট</button>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const sb=supabase.createClient('https://trqkojmyptuhkuazrlee.supabase.co','sb_publishable_5pQIrfZ_qdtlEie5s3opEA_llEeVs43');
 function el(id){return document.getElementById(id)}
 function val(id){let e=el(id);return e&&e.value?String(e.value).trim():''}
 let result='',currentId=null,depMethod='',witMethod='',popupGo='walletPage',selMatch=null;
@@ -421,19 +423,34 @@ if(id=='depositPage'||id=='depositPayPage'||id=='withdrawPage')el('nav-walletPag
 if(id=='matchPage'||id=='resultPage'||id=='rulesPage')el('nav-homePage').classList.add('active');
 if(id=='myMatchPage')renderHistory();if(id=='historyPage')renderTx();if(id=='homePage')renderMatches();if(id=='adminPage')renderAdmin();renderBalance()}
 function loading(btn,work){let old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';setTimeout(()=>{btn.disabled=false;btn.innerHTML=old;work()},1500)}
-function register(btn){
-let name=val('regName'),mobile=val('regMobile'),ludo=val('regLudoName'),gmail=val('regGmail'),pass=val('regPass'),pass2=val('regPass2');
+function busy(btn,on){if(on){btn.dataset.old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spinner"></span>'}else{btn.disabled=false;btn.innerHTML=btn.dataset.old||btn.innerHTML}}
+function saveProfileLocal(p){localStorage.setItem('name',p.name||'');localStorage.setItem('mobile',p.mobile||'');localStorage.setItem('gmail',p.gmail||'');localStorage.setItem('ludoName',p.ludo||'');localStorage.setItem('loggedIn','1');localStorage.removeItem('adminLoggedIn')}
+async function register(btn){
+let name=val('regName'),mobile=val('regMobile'),ludo=val('regLudoName'),gmail=val('regGmail').toLowerCase(),pass=val('regPass'),pass2=val('regPass2');
 if(!name){alert('তোমার নাম দাও নাই!');return}
 if(!mobile){alert('মোবাইল নম্বর দাও নাই!');return}
 if(!ludo){alert('Ludo King-এর নাম দাও নাই!');return}
 if(!gmail){alert('Gmail দাও নাই!');return}
 if(!pass){alert('পাসওয়ার্ড দাও নাই!');return}
-if(!pass2){alert('আবার পাসওয়ার্ড দাও নাই!');return}
-if(gmail.toLowerCase()==ADMIN_GMAIL){alert('এই Gmail দিয়ে রেজিস্ট্রেশন করা যাবে না!');return}
+if(pass.length<6){alert('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হইতে হবে!');return}
+if(gmail==ADMIN_GMAIL){alert('এই Gmail দিয়ে রেজিস্ট্রেশন করা যাবে না!');return}
 if(!gmail.includes('@')){alert('সঠিক Gmail দাও! @ থাকতে হবে');return}
 if(pass!=pass2){alert('দুই পাসওয়ার্ড মিলে নাই!');return}
-loading(btn,()=>{localStorage.setItem('name',name);localStorage.setItem('mobile',mobile);localStorage.setItem('pass',pass);localStorage.setItem('gmail',gmail);localStorage.setItem('ludoName',ludo);localStorage.removeItem('myMatches');localStorage.removeItem('txData');localStorage.removeItem('joinedNos');localStorage.setItem('balance','0');localStorage.removeItem('adminLoggedIn');localStorage.setItem('loggedIn','1');startApp()})}
-function login(btn){
+busy(btn,true);
+try{
+let chk=await sb.rpc('email_by_contact',{c:mobile});
+if(chk.data){alert('এই মোবাইল নম্বর দিয়ে আগেই অ্যাকাউন্ট খোলা আছে! লগইন করো');return}
+let r=await sb.auth.signUp({email:gmail,password:pass});
+if(r.error){alert(r.error.message.includes('already')?'এই Gmail দিয়ে আগেই অ্যাকাউন্ট খোলা আছে! লগইন করো':'রেজিস্ট্রেশন হয় নাই: '+r.error.message);return}
+let user=r.data.user;
+if(!user){alert('রেজিস্ট্রেশন হয় নাই, আবার চেষ্টা করো');return}
+let p={id:user.id,contact:mobile,name:name,mobile:mobile,ludo:ludo,gmail:gmail};
+let ins=await sb.from('profiles').insert(p);
+if(ins.error){alert('অ্যাকাউন্ট হইছে কিন্তু তথ্য জমা হয় নাই: '+ins.error.message);return}
+localStorage.removeItem('myMatches');localStorage.removeItem('txData');localStorage.removeItem('joinedNos');localStorage.setItem('balance','0');
+saveProfileLocal(p);startApp();
+}catch(e){alert('নেট সমস্যা, আবার চেষ্টা করো')}finally{busy(btn,false)}}
+async function login(btn){
 let id=val('loginMobile'),pass=val('loginPass');
 if(!id){alert('মোবাইল নম্বর / Gmail দাও নাই!');return}
 if(!pass){alert('পাসওয়ার্ড দাও নাই!');return}
@@ -441,18 +458,29 @@ if(id.toLowerCase()==ADMIN_GMAIL){
 if(pass!=ADMIN_PASS){alert('পাসওয়ার্ড ভুল!');return}
 loading(btn,function(){localStorage.setItem('adminLoggedIn','1');localStorage.removeItem('loggedIn');startAdmin()});
 return}
-if(!localStorage.getItem('mobile')){alert('আগে রেজিস্ট্রেশন করো, অ্যাকাউন্ট নাই!');return}
-if(id!=localStorage.getItem('mobile')&&id.toLowerCase()!=(localStorage.getItem('gmail')||'').toLowerCase()){alert('মোবাইল নম্বর / Gmail ভুল!');return}
-if(pass!=localStorage.getItem('pass')){alert('পাসওয়ার্ড ভুল!');return}
-loading(btn,function(){localStorage.removeItem('adminLoggedIn');localStorage.setItem('loggedIn','1');startApp()})}
+busy(btn,true);
+try{
+let em=await sb.rpc('email_by_contact',{c:id});
+if(!em.data){alert('এই নম্বর / Gmail দিয়ে কোনো অ্যাকাউন্ট নাই! আগে রেজিস্ট্রেশন করো');return}
+let r=await sb.auth.signInWithPassword({email:em.data,password:pass});
+if(r.error){alert('পাসওয়ার্ড ভুল!');return}
+let pr=await sb.from('profiles').select('*').eq('id',r.data.user.id).single();
+if(pr.error||!pr.data){alert('তথ্য পাওয়া যায় নাই, আবার চেষ্টা করো');return}
+saveProfileLocal(pr.data);startApp();
+}catch(e){alert('নেট সমস্যা, আবার চেষ্টা করো')}finally{busy(btn,false)}}
 function startAdmin(){el('bottomNav').style.display='none';renderAdmin();renderBalance();show('adminPage')}
 function startApp(){el('welcomeName').innerText=localStorage.getItem('name');document.querySelectorAll('.playerName').forEach(e=>e.innerText=localStorage.getItem('name'));el('profileMobile').innerText=localStorage.getItem('mobile');el('profileLudo').innerText=localStorage.getItem('ludoName');el('profileGmail').innerText=localStorage.getItem('gmail');el('bottomNav').style.display='flex';renderMatches();renderHistory();renderTx();renderBalance();show('homePage')}
-function logout(){localStorage.removeItem('loggedIn');localStorage.removeItem('adminLoggedIn');el('bottomNav').style.display='none';show('loginPage')}
+async function logout(){try{await sb.auth.signOut()}catch(e){}localStorage.removeItem('loggedIn');localStorage.removeItem('adminLoggedIn');el('bottomNav').style.display='none';show('loginPage')}
 function submitCode(btn){if(!val('roomCode')){alert('আগে রুম কোড লিখো!');return}loading(btn,()=>show('matchPage'))}
 function setResult(r){result=r;el('myResult').innerText='তুমি সিলেক্ট করছো: আমি '+r}
 function submitResult(btn){if(!result){alert('আগে বলো জিতছো নাকি হারছো!');return}loading(btn,function(){let h=getHistory();let x=h.find(m=>m.id==currentId);if(x)x.status=result;saveHistory(h);result='';el('myResult').innerText='';show('myMatchPage')})}
 renderMatches();renderHistory();renderTx();renderBalance();
 if(localStorage.getItem('adminLoggedIn')=='1'){startAdmin()}
-else if(localStorage.getItem('loggedIn')=='1'&&localStorage.getItem('mobile')){startApp()}
+else{sb.auth.getSession().then(async function(r){
+let s=r.data&&r.data.session;
+if(!s)return;
+let pr=await sb.from('profiles').select('*').eq('id',s.user.id).single();
+if(pr.data){saveProfileLocal(pr.data);startApp()}
+}).catch(function(){})}
 setTimeout(()=>el('splash').classList.add('hide'),3000);
 </script></body></html>
