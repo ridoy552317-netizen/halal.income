@@ -251,7 +251,7 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 const sb=supabase.createClient('https://trqkojmyptuhkuazrlee.supabase.co','sb_publishable_5pQIrfZ_qdtlEie5s3opEA_llEeVs43');
 function el(id){return document.getElementById(id)}
 function val(id){let e=el(id);return e&&e.value?String(e.value).trim():''}
-let result='',currentId=null,depMethod='',witMethod='',popupGo='walletPage',selMatch=null,adminTx=[];
+let result='',currentId=null,depMethod='',witMethod='',popupGo='walletPage',selMatch=null,adminTx=[],joinedCache=[],historyCache=[];
 let ADMIN_GMAIL='salam8644664@gmail.com';
 function getBalance(){return Number(localStorage.getItem('balance')||0)}
 function setBalance(b){localStorage.setItem('balance',b);renderBalance()}
@@ -274,16 +274,22 @@ let matches=[
 {no:9,entry:200,prize:500,bonus:40,after:8*60*60},
 {no:10,entry:500,prize:1250,bonus:100,after:10*60*60}];
 let startAt=Date.now();
-function joinedNos(){try{let j=JSON.parse(localStorage.getItem('joinedNos')||'[]');return Array.isArray(j)?j:[]}catch(e){return[]}}
+async function fetchJoins(){
+try{
+let u=await sb.auth.getUser();if(!u.data.user)return;
+let r=await sb.from('match_joins').select('match_no').eq('user_id',u.data.user.id);
+joinedCache=(r.data||[]).map(x=>x.match_no);
+renderMatches();
+}catch(e){}}
 function timeLeft(m){
 let left=m.after-Math.floor((Date.now()-startAt)/1000);
 if(left<=0)return '🔴 ম্যাচ শুরু হয়ে গেছে!';
 let h=Math.floor(left/3600),mi=Math.floor(left%3600/60),s=left%60;
 return '⏰ '+(h>0?h+' ঘণ্টা ':'')+mi+' মিনিট '+s+' সেকেন্ড পর ম্যাচ শুরু হবে'}
 function renderMatches(){
-let joined=joinedNos(),html='';
+let html='';
 matches.forEach(function(m){
-let isJoined=joined.includes(m.no);
+let isJoined=joinedCache.includes(m.no);
 html+='<div class="card"><div class="matchTop"><span class="matchNo">ম্যাচ নং '+m.no+'</span><span class="live">● LIVE</span></div>'
 +'<h3 style="margin:12px 0 0">🎲 4 Player Match</h3>'
 +'<div class="info"><div>এন্ট্রি<b>৳'+m.entry+'</b></div><div>প্রাইজ<b style="color:#00a152">৳'+m.prize+'</b></div><div>বোনাস<b style="color:#f39c12">৳'+m.bonus+'</b></div></div>'
@@ -307,19 +313,24 @@ el('rulesBonus').innerText='৳'+selMatch.bonus;
 el('rulesCountdown').innerText=timeLeft(selMatch);
 el('joinLudoName').value=localStorage.getItem('ludoName')||'';
 show('rulesPage')})}
-function joinMatch(btn){
+async function joinMatch(btn){
 let ludo=val('joinLudoName');
 if(!ludo){alert('আগে তোমার Ludo King-এর নাম দাও!');return}
-loading(btn,function(){
-let joined=joinedNos();
-if(!joined.includes(selMatch.no))joined.push(selMatch.no);
-localStorage.setItem('joinedNos',JSON.stringify(joined));
+if(joinedCache.includes(selMatch.no)){alert('তুমি আগেই এই ম্যাচে জয়েন করছো!');return}
+busy(btn,true);
+try{
+let r=await sb.rpc('join_match',{p_no:selMatch.no,p_entry:selMatch.entry,p_prize:selMatch.prize,p_bonus:selMatch.bonus,p_ludo:ludo});
+if(r.error)throw r.error;
 localStorage.setItem('ludoName',ludo);
-let h=getHistory();currentId=Date.now();
-h.push({id:currentId,no:selMatch.no,entry:selMatch.entry,prize:selMatch.prize,bonus:selMatch.bonus,status:'চলতেছে',time:new Date().toLocaleString('bn-BD')});
-saveHistory(h);renderMatches();
+await fetchBalance();await fetchJoins();
 popupGo='homePage';
-openPopup('সাকসেস! 🎉','তুমি সফলভাবে <b>ম্যাচ নং '+selMatch.no+'</b>-এ জয়েন করছো!<br><br>🎮 Ludo King নাম: <b>'+ludo+'</b><br>এন্ট্রি ৳'+selMatch.entry+' | প্রাইজ ৳'+selMatch.prize+'<br><br>🔴 গেম শুরুর ৪-৫ মিনিট আগে প্রথম জয়েন করা লোককে রুম বানাতে দেওয়া হবে এবং রুম কোড দেওয়া হবে।')})}
+openPopup('সাকসেস! 🎉','তুমি সফলভাবে <b>ম্যাচ নং '+selMatch.no+'</b>-এ জয়েন করছো!<br><br>🎮 Ludo King নাম: <b>'+ludo+'</b><br>এন্ট্রি ৳'+selMatch.entry+' | প্রাইজ ৳'+selMatch.prize+'<br>💰 ব্যালেন্স থেকে এন্ট্রি ফি ৳'+selMatch.entry+' কেটে নেওয়া হইছে।<br><br>🔴 গেম শুরুর ৪-৫ মিনিট আগে প্রথম জয়েন করা লোককে রুম বানাতে দেওয়া হবে এবং রুম কোড দেওয়া হবে।');
+}catch(e){
+if(e.message.includes('already'))alert('তুমি আগেই এই ম্যাচে জয়েন করছো!');
+else if(e.message.includes('full'))alert('😔 এই ম্যাচে ৪ জন পূর্ণ হইয়া গেছে!');
+else if(e.message.includes('balance'))alert('⚠️ ব্যালেন্সে এন্ট্রি ফির টাকা নাই! আগে জমা দাও। ব্যালেন্স: ৳'+getBalance());
+else alert('জয়েন হয় নাই: '+e.message);
+}finally{busy(btn,false)}}
 function openPopup(title,text){el('popupTitle').innerText=title;el('popupText').innerHTML=text;el('popup').style.display='flex'}
 function closePopup(){el('popup').style.display='none';show(popupGo);popupGo='walletPage'}
 async function addTx(type,method,amount,number,extra){
@@ -368,10 +379,12 @@ el('adPending').innerText=t.filter(x=>x.status=='Pending').length;
 el('adApprove').innerText=t.filter(x=>x.status=='Approve').length;
 el('adReject').innerText=t.filter(x=>x.status=='Reject').length;
 el('adminTxList').innerHTML=t.length==0?'<div class="card empty"><div class="big">💸</div><h3>কোনো আবেদন নাই</h3><p>কেউ জমা বা উত্তোলন করলে এখানে আসবে</p></div>':t.map(x=>txCard(x,true)).join('');
-}catch(e){}
-let h=getHistory();
-el('adminMatchList').innerHTML=h.length==0?'<div class="card empty"><div class="big">🎮</div><h3>কেউ ম্যাচে জয়েন করে নাই</h3></div>':h.slice().reverse().map(function(x){
-return '<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+(x.no||'-')+'</b><span class="tag tagRun">⏳ '+x.status+'</span></div><div class="row"><span>👤 প্লেয়ার</span><b>'+(localStorage.getItem('name')||'')+'</b></div><div class="row"><span>🎮 Ludo King নাম</span><b>'+(localStorage.getItem('ludoName')||'')+'</b></div><div class="row" style="border:0"><span>এন্ট্রি / প্রাইজ</span><b>৳'+x.entry+' / ৳'+x.prize+'</b></div><small style="color:#888">🕐 '+x.time+'</small></div>'}).join('')}
+let mj=await sb.from('match_joins').select('*').order('match_no').order('id');
+let joins=mj.data||[];
+el('adminMatchList').innerHTML=joins.length==0?'<div class="card empty"><div class="big">🎮</div><h3>কেউ ম্যাচে জয়েন করে নাই</h3></div>':joins.map(function(x){
+let u=users[x.user_id];
+return '<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+x.match_no+'</b><span class="tag '+(x.status=='জিতছি'?'tagWin':x.status=='হারছি'?'tagLose':'tagRun')+'">'+x.status+'</span></div><div class="row"><span>👤 প্লেয়ার</span><b>'+(u?u.name:'')+' ('+(u?u.mobile:'')+')</b></div><div class="row"><span>🎮 Ludo King নাম</span><b>'+x.ludo+'</b></div><div class="row" style="border:0"><span>এন্ট্রি / প্রাইজ</span><b>৳'+x.entry+' / ৳'+x.prize+'</b></div><small style="color:#888">🕐 '+new Date(x.created_at).toLocaleString('bn-BD')+'</small></div>'}).join('');
+}catch(e){}}
 async function adminAction(id,status){
 let x=adminTx.find(i=>i.id==id);
 if(!x||x.status!='Pending')return;
@@ -430,29 +443,28 @@ popupGo='walletPage';
 openPopup('উত্তোলনের আবেদন সফল! 🎉','আপনার <b>৳'+a+'</b> টাকার উত্তোলনের আবেদনটি গ্রহণ করা হয়েছে।<br><br>'+witMethod+' • '+number+'<br>৫% চার্জ (৳'+charge+') কেটে তুমি পাবা <b>৳'+get+'</b><br><br>💰 ব্যালেন্স থেকে ৳'+a+' কেটে নেওয়া হইছে।<br>⏳ যাচাই শেষে টাকা পাঠিয়ে দেওয়া হবে।<br>History-তে গিয়ে স্ট্যাটাস দেখতে পারো।');
 el('witAmount').value='';calcWithdraw();
 }catch(e){alert('আবেদন যায় নাই: '+e.message)}finally{busy(btn,false)}}
-function getHistory(){try{let h=JSON.parse(localStorage.getItem('myMatches')||'[]');return Array.isArray(h)?h:[]}catch(e){return[]}}
-function saveHistory(h){localStorage.setItem('myMatches',JSON.stringify(h));renderHistory()}
-function renderHistory(){
+async function renderHistory(){
 try{
-let h=getHistory();
+let u=await sb.auth.getUser();if(!u.data.user)return;
+let r=await sb.from('match_joins').select('*').eq('user_id',u.data.user.id).order('id',{ascending:false});
+let h=r.data||[];
+historyCache=h;
 el('stTotal').innerText=h.length;el('stWin').innerText=h.filter(x=>x.status=='জিতছি').length;
 el('stLose').innerText=h.filter(x=>x.status=='হারছি').length;el('stRun').innerText=h.filter(x=>x.status=='চলতেছে').length;
 if(h.length==0){el('historyList').innerHTML='<div class="card empty"><div class="big">🎲</div><h3>এখনো কোনো ম্যাচ খেলো নাই</h3><p>Home থেকে একটা ম্যাচে জয়েন করলেই ওইটা এখানে চলে আসবে</p></div>';return}
-let html='';
-h.slice().reverse().forEach(function(x){
+el('historyList').innerHTML=h.map(function(x){
 let tag=x.status=='জিতছি'?'tagWin':x.status=='হারছি'?'tagLose':'tagRun';
 let icon=x.status=='জিতছি'?'🏆':x.status=='হারছি'?'😔':'⏳';
-html+='<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+(x.no||'-')+'</b><span class="tag '+tag+'">'+icon+' '+x.status+'</span></div><div class="info"><div>এন্ট্রি<b>৳'+x.entry+'</b></div><div>প্রাইজ<b style="color:#00a152">৳'+x.prize+'</b></div><div>বোনাস<b style="color:#f39c12">৳'+x.bonus+'</b></div></div><p><small>🕐 '+x.time+'</small></p>'+(x.status=='চলতেছে'?'<button class="btn btn3" onclick="continueMatch('+x.id+')">ম্যাচে ফিরে যাও →</button>':'')+'</div>'});
-el('historyList').innerHTML=html;
+return '<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+x.match_no+'</b><span class="tag '+tag+'">'+icon+' '+x.status+'</span></div><div class="info"><div>এন্ট্রি<b>৳'+x.entry+'</b></div><div>প্রাইজ<b style="color:#00a152">৳'+x.prize+'</b></div><div>বোনাস<b style="color:#f39c12">৳'+x.bonus+'</b></div></div><p><small>🕐 '+new Date(x.created_at).toLocaleString('bn-BD')+'</small></p>'+(x.status=='চলতেছে'?'<button class="btn btn3" onclick="continueMatch('+x.id+')">ম্যাচে ফিরে যাও →</button>':'')+'</div>'}).join('');
 }catch(e){}}
-function continueMatch(id){let x=getHistory().find(m=>m.id==id);currentId=id;el('matchInfo').innerText='ম্যাচ নং '+(x.no||'-')+' | এন্ট্রি ৳'+x.entry+' | প্রাইজ ৳'+x.prize+' | বোনাস ৳'+x.bonus;show('matchPage')}
+function continueMatch(id){let x=historyCache.find(m=>m.id==id);currentId=id;el('matchInfo').innerText='ম্যাচ নং '+x.match_no+' | এন্ট্রি ৳'+x.entry+' | প্রাইজ ৳'+x.prize+' | বোনাস ৳'+x.bonus;show('matchPage')}
 function show(id){
 document.querySelectorAll('.page').forEach(p=>p.style.display='none');el(id).style.display='block';window.scrollTo(0,0);
 document.querySelectorAll('.topNav span').forEach(n=>n.classList.remove('active'));
 let nav=el('nav-'+id);if(nav)nav.classList.add('active');
 if(id=='depositPage'||id=='depositPayPage'||id=='withdrawPage')el('nav-walletPage').classList.add('active');
 if(id=='matchPage'||id=='resultPage'||id=='rulesPage')el('nav-homePage').classList.add('active');
-if(id=='myMatchPage')renderHistory();if(id=='historyPage')renderTx();if(id=='homePage')renderMatches();if(id=='adminPage')renderAdmin();
+if(id=='myMatchPage')renderHistory();if(id=='historyPage')renderTx();if(id=='homePage'){renderMatches();fetchJoins()}if(id=='adminPage')renderAdmin();
 renderBalance();
 if(id=='homePage'||id=='walletPage'||id=='profilePage')fetchBalance()}
 function loading(btn,work){let old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';setTimeout(()=>{btn.disabled=false;btn.innerHTML=old;work()},1500)}
@@ -480,7 +492,6 @@ if(!user){alert('রেজিস্ট্রেশন হয় নাই, আ�
 let p={id:user.id,contact:mobile,name:name,mobile:mobile,ludo:ludo,gmail:gmail,balance:0};
 let ins=await sb.from('profiles').insert(p);
 if(ins.error){alert('অ্যাকাউন্ট হইছে কিন্তু তথ্য জমা হয় নাই: '+ins.error.message);return}
-localStorage.removeItem('myMatches');localStorage.removeItem('joinedNos');
 saveProfileLocal(p);startApp();
 }catch(e){alert('নেট সমস্যা, আবার চেষ্টা করো')}finally{busy(btn,false)}}
 async function login(btn){
@@ -502,12 +513,20 @@ saveProfileLocal(pr.data);
 if(pr.data.is_admin)startAdmin();else startApp();
 }catch(e){alert('নেট সমস্যা, আবার চেষ্টা করো')}finally{busy(btn,false)}}
 function startAdmin(){el('bottomNav').style.display='none';show('adminPage')}
-function startApp(){el('welcomeName').innerText=localStorage.getItem('name');document.querySelectorAll('.playerName').forEach(e=>e.innerText=localStorage.getItem('name'));el('profileMobile').innerText=localStorage.getItem('mobile');el('profileLudo').innerText=localStorage.getItem('ludoName');el('profileGmail').innerText=localStorage.getItem('gmail');el('bottomNav').style.display='flex';renderMatches();renderHistory();renderTx();renderBalance();show('homePage')}
-async function logout(){try{await sb.auth.signOut()}catch(e){}localStorage.removeItem('loggedIn');localStorage.removeItem('adminLoggedIn');el('bottomNav').style.display='none';show('loginPage')}
+function startApp(){el('welcomeName').innerText=localStorage.getItem('name');document.querySelectorAll('.playerName').forEach(e=>e.innerText=localStorage.getItem('name'));el('profileMobile').innerText=localStorage.getItem('mobile');el('profileLudo').innerText=localStorage.getItem('ludoName');el('profileGmail').innerText=localStorage.getItem('gmail');el('bottomNav').style.display='flex';renderMatches();fetchJoins();renderHistory();renderTx();renderBalance();show('homePage')}
+async function logout(){try{await sb.auth.signOut()}catch(e){}localStorage.removeItem('loggedIn');joinedCache=[];el('bottomNav').style.display='none';show('loginPage')}
 function submitCode(btn){if(!val('roomCode')){alert('আগে রুম কোড লিখো!');return}loading(btn,()=>show('matchPage'))}
 function setResult(r){result=r;el('myResult').innerText='তুমি সিলেক্ট করছো: আমি '+r}
-function submitResult(btn){if(!result){alert('আগে বলো জিতছো নাকি হারছো!');return}loading(btn,function(){let h=getHistory();let x=h.find(m=>m.id==currentId);if(x)x.status=result;saveHistory(h);result='';el('myResult').innerText='';show('myMatchPage')})}
-renderMatches();renderHistory();renderBalance();
+async function submitResult(btn){
+if(!result){alert('আগে বলো জিতছো নাকি হারছো!');return}
+busy(btn,true);
+try{
+if(currentId){
+let r=await sb.from('match_joins').update({status:result}).eq('id',currentId);
+if(r.error)throw r.error}
+result='';el('myResult').innerText='';show('myMatchPage');
+}catch(e){alert('রেজাল্ট যায় নাই: '+e.message)}finally{busy(btn,false)}}
+renderMatches();renderBalance();
 sb.auth.getSession().then(async function(r){
 let s=r.data&&r.data.session;
 if(!s)return;
