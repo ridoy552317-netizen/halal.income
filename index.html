@@ -41,7 +41,7 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 .countdown{text-align:center;background:#0f2027;color:#ffd700;font-weight:bold;font-size:17px;border-radius:14px;padding:12px;margin-top:12px}
 .joinedNote{color:#e94560;font-weight:bold;background:#ffe8ec;border:2px dashed #e94560;border-radius:14px;padding:12px;margin-top:12px;line-height:1.6}
 .slots{display:flex;gap:8px;margin-top:12px}
-.slotBox{flex:1;height:16px;border-radius:20px;background:#e0e0e0;overflow:hidden}
+.slotBox{flex:1;height:16px;border-radius:20px;background:#e0e0e0}
 .slotBox.fill{background:linear-gradient(45deg,#00c853,#00e676)}
 .slotText{text-align:center;font-weight:bold;margin-top:8px;color:#00695c}
 .fullTag{background:#e94560;color:#fff;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:bold}
@@ -90,6 +90,14 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 .approveBtn{background:#00c853}.rejectBtn{background:#e94560}
 .roomCodeBig{text-align:center;font-size:36px;font-weight:bold;letter-spacing:3px;color:#00695c;background:#eef7f0;border-radius:16px;padding:16px 5px;margin:12px 0}
 .shotLink{display:block;text-align:center;background:#0f2027;color:#ffd700;padding:13px;border-radius:14px;font-weight:bold;text-decoration:none;margin-top:10px}
+.adminTabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.adminTabs button{flex:1;min-width:30%;border:0;padding:14px 5px;border-radius:14px;background:#fff;color:#00695c;font-size:15px;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.adminTabs button.active{background:#ffd700;color:#000}
+.adminSec{display:none}
+.badge{background:#e94560;color:#fff;border-radius:20px;padding:2px 9px;font-size:13px}
+.bigNum{font-size:56px;font-weight:bold;text-align:center;color:#00695c;margin:5px 0}
+.bigNumLabel{text-align:center;color:#666;font-weight:bold;margin:0}
+.onlineDot{color:#00c853}
 </style></head><body>
 <div id="splash"><img class="splashLogo" src="logo.png"><h1>Halal Income Club</h1><p>লুডু খেলে টাকা জিতো</p><div class="loadBar"><div class="loadFill"></div></div><p>🔴 🟢 🟡 🔵</p></div>
 <div id="popup"><div class="popupCard">
@@ -252,17 +260,29 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 <div class="row"><span>✉️ Gmail</span><b id="profileGmail"></b></div></div>
 <button class="btn btn2" onclick="loading(this,logout)">লগআউট</button></div>
 <div id="adminPage" class="page">
-<div class="header adminHeader"><h2 style="margin:0">🔐 Admin Panel</h2><p>জমা, উত্তোলন আর ম্যাচ ম্যানেজ করো</p></div>
+<div class="header adminHeader"><h2 style="margin:0">🔐 Admin Panel</h2><p>সবকিছু এখান থেকে ম্যানেজ করো</p></div>
 <div class="stats">
 <div class="stat"><b id="adPending" style="color:#f39c12">0</b><span>⏳ Pending</span></div>
 <div class="stat"><b id="adApprove" style="color:#00c853">0</b><span>✅ Approve</span></div>
 <div class="stat"><b id="adReject" style="color:#e94560">0</b><span>❌ Reject</span></div>
 </div>
-<button class="btn btn4" onclick="renderAdmin()">🔄 আবার দেখো (Refresh)</button>
-<h3>💸 জমা / উত্তোলনের আবেদন</h3>
-<div id="adminTxList"></div>
-<h3>🎮 ম্যাচে জয়েন করা প্লেয়ার</h3>
-<div id="adminMatchList"></div>
+<button class="btn" onclick="refreshAdmin(this)">🔄 আবার দেখো (Refresh)</button>
+<div class="adminTabs">
+<button id="tab-tx" onclick="showAdminTab('tx')">💸 আবেদন <span class="badge" id="badgeTx">0</span></button>
+<button id="tab-match" onclick="showAdminTab('match')">🎮 ম্যাচ <span class="badge" id="badgeMatch">0</span></button>
+<button id="tab-result" onclick="showAdminTab('result')">📸 রেজাল্ট <span class="badge" id="badgeResult">0</span></button>
+<button id="tab-user" onclick="showAdminTab('user')">👥 ইউজার</button>
+<button id="tab-trash" onclick="showAdminTab('trash')">🗑️ আবর্জনা</button>
+</div>
+<div class="adminSec" id="sec-tx"><h3>💸 জমা / উত্তোলনের আবেদন (Pending)</h3><div id="adminTxList"></div></div>
+<div class="adminSec" id="sec-match"><h3>🎮 চলতি ম্যাচ</h3><div id="adminMatchList"></div></div>
+<div class="adminSec" id="sec-result"><h3>📸 রেজাল্ট যাচাই</h3><div id="adminResultList"></div></div>
+<div class="adminSec" id="sec-user"><h3>👥 ইউজার সংখ্যা</h3>
+<div class="card"><p class="bigNumLabel">👥 মোট ইউজার</p><div class="bigNum" id="statTotal">0</div></div>
+<div class="card"><p class="bigNumLabel"><span class="onlineDot">●</span> এখন অনলাইন</p><div class="bigNum" id="statOnline" style="color:#00c853">0</div></div>
+<div class="card"><p class="bigNumLabel">🎮 এখন খেলতেছে</p><div class="bigNum" id="statPlaying" style="color:#e94560">0</div></div>
+<p style="text-align:center;color:#888">Refresh চাপলেই সংখ্যা নতুন হবে</p></div>
+<div class="adminSec" id="sec-trash"><h3>🗑️ আবর্জনা (শেষ হওয়া সবকিছু)</h3><div id="adminTrashList"></div></div>
 <button class="btn btn2" onclick="loading(this,logout)">লগআউট</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -270,7 +290,7 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 const sb=supabase.createClient('https://trqkojmyptuhkuazrlee.supabase.co','sb_publishable_5pQIrfZ_qdtlEie5s3opEA_llEeVs43');
 function el(id){return document.getElementById(id)}
 function val(id){let e=el(id);return e&&e.value?String(e.value).trim():''}
-let result='',currentId=null,currentMatchNo=null,depMethod='',witMethod='',popupGo='walletPage',selMatch=null,adminTx=[],joinedCache=[],historyCache=[],countCache={};
+let result='',currentId=null,currentMatchNo=null,depMethod='',witMethod='',popupGo='walletPage',selMatch=null,adminTx=[],joinedCache=[],historyCache=[],countCache={},adminTab='tx',heartTimer=null;
 let ADMIN_GMAIL='salam8644664@gmail.com';
 function getBalance(){return Number(localStorage.getItem('balance')||0)}
 function setBalance(b){localStorage.setItem('balance',b);renderBalance()}
@@ -281,6 +301,10 @@ let u=await sb.auth.getUser();if(!u.data.user)return;
 let pr=await sb.from('profiles').select('balance').eq('id',u.data.user.id).single();
 if(pr.data)setBalance(Number(pr.data.balance||0));
 }catch(e){}}
+function startHeartbeat(){
+try{sb.rpc('heartbeat')}catch(e){}
+if(heartTimer)clearInterval(heartTimer);
+heartTimer=setInterval(function(){try{sb.rpc('heartbeat')}catch(e){}},30000)}
 let matches=[
 {no:1,entry:10,prize:25,bonus:2,after:30*60},
 {no:2,entry:20,prize:50,bonus:5,after:60*60},
@@ -343,16 +367,12 @@ el('rulesBonus').innerText='৳'+selMatch.bonus;
 el('rulesSlots').innerHTML=slotHtml(countCache[selMatch.no]||0);
 el('rulesCountdown').innerText=timeLeft(selMatch);
 el('joinLudoName').value=localStorage.getItem('ludoName')||'';
-let jb=el('joinBtn');
-if(joinedCache.includes(selMatch.no)){jb.innerText='✅ তুমি জয়েন করছো, ম্যাচে যাও →'}
-else{jb.innerText='✅ জয়েন করো'}
+el('joinBtn').innerText=joinedCache.includes(selMatch.no)?'✅ তুমি জয়েন করছো, ম্যাচে যাও →':'✅ জয়েন করো';
 show('rulesPage')})}
 async function joinMatch(btn){
 if(joinedCache.includes(selMatch.no)){
-let h=historyCache.find(x=>x.match_no==selMatch.no);
-if(h){continueMatch(h.id);return}
 await renderHistory();
-h=historyCache.find(x=>x.match_no==selMatch.no);
+let h=historyCache.find(x=>x.match_no==selMatch.no);
 if(h)continueMatch(h.id);else show('myMatchPage');
 return}
 let ludo=val('joinLudoName');
@@ -403,8 +423,24 @@ el('txReject').innerText=t.filter(x=>x.status=='Reject').length;
 if(t.length==0){el('txList').innerHTML='<div class="card empty"><div class="big">🧾</div><h3>এখনো কোনো লেনদেন নাই</h3><p>জমা বা উত্তোলন করলেই ওইটা এখানে চলে আসবে</p></div>';return}
 el('txList').innerHTML=t.map(x=>txCard(x,false)).join('');
 }catch(e){}}
+function showAdminTab(name){
+adminTab=name;
+['tx','match','result','user','trash'].forEach(function(t){
+el('sec-'+t).style.display=(t==name?'block':'none');
+el('tab-'+t).classList.toggle('active',t==name)})}
+async function refreshAdmin(btn){
+busy(btn,true);
+await renderAdmin();
+busy(btn,false);
+alert('✅ Refresh হইছে! সব নতুন তথ্য আসছে।')}
 async function renderAdmin(){
 try{
+showAdminTab(adminTab);
+let st=await sb.rpc('admin_stats');
+if(st.data&&st.data[0]){
+el('statTotal').innerText=st.data[0].total_users;
+el('statOnline').innerText=st.data[0].online_users;
+el('statPlaying').innerText=st.data[0].playing_users}
 let r=await sb.from('transactions').select('*').order('id',{ascending:false});
 let pr=await sb.from('profiles').select('id,name,mobile,balance');
 let users={};
@@ -415,34 +451,59 @@ x.time=new Date(x.created_at).toLocaleString('bn-BD');
 let u=users[x.user_id];
 x.user=u?u.name:'';x.mobile=u?u.mobile:'';x.userBalance=u?Number(u.balance||0):0});
 adminTx=t;
-el('adPending').innerText=t.filter(x=>x.status=='Pending').length;
+let pending=t.filter(x=>x.status=='Pending');
+let done=t.filter(x=>x.status!='Pending');
+el('adPending').innerText=pending.length;
 el('adApprove').innerText=t.filter(x=>x.status=='Approve').length;
 el('adReject').innerText=t.filter(x=>x.status=='Reject').length;
-el('adminTxList').innerHTML=t.length==0?'<div class="card empty"><div class="big">💸</div><h3>কোনো আবেদন নাই</h3><p>কেউ জমা বা উত্তোলন করলে এখানে আসবে</p></div>':t.map(x=>txCard(x,true)).join('');
+el('badgeTx').innerText=pending.length;
+el('adminTxList').innerHTML=pending.length==0?'<div class="card empty"><div class="big">💸</div><h3>কোনো আবেদন নাই</h3><p>কেউ জমা বা উত্তোলন করলে এখানে আসবে</p></div>':pending.map(x=>txCard(x,true)).join('');
 let mj=await sb.from('match_joins').select('*').order('match_no').order('id');
 let joins=mj.data||[];
-if(joins.length==0){el('adminMatchList').innerHTML='<div class="card empty"><div class="big">🎮</div><h3>কেউ ম্যাচে জয়েন করে নাই</h3></div>';return}
-let html='',lastNo=null;
-joins.forEach(function(x){
-let u=users[x.user_id];
-if(x.match_no!=lastNo){
-lastNo=x.match_no;
-let total=joins.filter(j=>j.match_no==x.match_no).length;
-html+='<div class="card" style="background:#0f2027;color:#fff"><div class="matchTop"><b>🎲 ম্যাচ নং '+x.match_no+' ('+total+'/৪ জন)</b></div>'
+let matchNos=[...new Set(joins.map(x=>x.match_no))];
+el('badgeMatch').innerText=matchNos.length;
+let results=joins.filter(x=>x.claim&&!x.paid);
+el('badgeResult').innerText=results.length;
+if(matchNos.length==0){el('adminMatchList').innerHTML='<div class="card empty"><div class="big">🎮</div><h3>কোনো ম্যাচে কেউ জয়েন করে নাই</h3><p>১ জন জয়েন করলেই ম্যাচটা এখানে আসবে</p></div>'}
+else{
+let html='';
+matchNos.forEach(function(no){
+let list=joins.filter(x=>x.match_no==no);
+let total=list.length;
+let finished=list.every(x=>x.paid);
+let started=list.some(x=>x.room_code||x.claim);
+let state=finished?'🏁 ম্যাচ শেষ':started?'🔴 খেলা চলতেছে':total>=4?'🔴 Full হইছে, খেলা শুরুর অপেক্ষা':'⏳ জয়েন চলতেছে';
+html+='<div class="card"><div class="matchTop"><span class="matchNo">ম্যাচ নং '+no+'</span><span class="live">'+state+'</span></div>'
 +slotHtml(total)
-+'<button class="btn btn2" onclick="resetMatch('+x.match_no+')">🗑️ এই ম্যাচ খালি করো</button></div>'}
-html+='<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+x.match_no+'</b><span class="tag '+(x.status=='জিতছি'?'tagWin':x.status=='হারছি'?'tagLose':'tagRun')+'">'+x.status+'</span></div>'
++list.map(function(x){
+let u=users[x.user_id];
+return '<div class="slot"><div class="avatar">👤</div><div>'+x.ludo+' ✅<br><small>'+(u?u.name:'')+' • '+(u?u.mobile:'')+'</small></div></div>'}).join('')
++'<button class="btn btn2" onclick="resetMatch('+no+')">🗑️ এই ম্যাচ খালি করো</button></div>'});
+el('adminMatchList').innerHTML=html}
+if(results.length==0){el('adminResultList').innerHTML='<div class="card empty"><div class="big">📸</div><h3>কেউ রেজাল্ট জমা দেয় নাই</h3><p>খেলা শেষে স্ক্রিনশট জমা দিলেই এখানে আসবে</p></div>'}
+else{
+el('adminResultList').innerHTML=results.map(function(x){
+let u=users[x.user_id];
+return '<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+x.match_no+'</b><span class="tag tagRun">⏳ যাচাই বাকি</span></div>'
 +'<div class="row"><span>👤 প্লেয়ার</span><b>'+(u?u.name:'')+' ('+(u?u.mobile:'')+')</b></div>'
 +'<div class="row"><span>🎮 Ludo King নাম</span><b>'+x.ludo+'</b></div>'
-+'<div class="row"><span>এন্ট্রি / প্রাইজ / বোনাস</span><b>৳'+x.entry+' / ৳'+x.prize+' / ৳'+x.bonus+'</b></div>'
-+(x.room_code?'<div class="row"><span>🔑 রুম কোড</span><b>'+x.room_code+'</b></div>':'')
-+(x.claim?'<div class="row"><span>📢 দাবি</span><b>আমি '+x.claim+'</b></div>':'')
++'<div class="row"><span>📢 দাবি</span><b>আমি '+x.claim+'</b></div>'
 +'<div class="row" style="border:0"><span>🎯 গুটি কাটছে</span><b>'+(x.capture||0)+'টা'+((x.capture||0)>=10?' ✅ বোনাস পাবে':'')+'</b></div>'
-+'<small style="color:#888">🕐 '+new Date(x.created_at).toLocaleString('bn-BD')+'</small>'
 +(x.screenshot?'<a class="shotLink" href="'+x.screenshot+'" target="_blank">📸 স্ক্রিনশট দেখো</a>':'<p style="color:#e94560;font-weight:bold">📸 স্ক্রিনশট দেয় নাই</p>')
-+(!x.paid?'<button class="btn" onclick="declareWinner('+x.match_no+','+x.id+',\''+String(x.ludo).replace(/'/g,'')+'\')">🏆 একে বিজয়ী ঘোষণা করো</button>':'<p style="color:#00a152;font-weight:bold">✅ টাকা দেওয়া হইয়া গেছে</p>')
-+'</div>'});
-el('adminMatchList').innerHTML=html;
++'<button class="btn" onclick="declareWinner('+x.match_no+','+x.id+',\''+String(x.ludo).replace(/'/g,'')+'\')">🏆 একে বিজয়ী ঘোষণা করো</button></div>'}).join('')}
+let paidJoins=joins.filter(x=>x.paid);
+let trashHtml='';
+if(done.length==0&&paidJoins.length==0)trashHtml='<div class="card empty"><div class="big">🗑️</div><h3>আবর্জনা খালি</h3><p>শেষ হওয়া আবেদন আর ম্যাচ এখানে জমা হবে</p></div>';
+trashHtml+=done.map(x=>txCard(x,true)).join('');
+trashHtml+=paidJoins.map(function(x){
+let u=users[x.user_id];
+return '<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+x.match_no+'</b><span class="tag '+(x.status=='জিতছি'?'tagWin':'tagLose')+'">'+x.status+'</span></div>'
++'<div class="row"><span>👤 প্লেয়ার</span><b>'+(u?u.name:'')+' ('+(u?u.mobile:'')+')</b></div>'
++'<div class="row"><span>🎮 Ludo King নাম</span><b>'+x.ludo+'</b></div>'
++'<div class="row" style="border:0"><span>🎯 গুটি কাটছে</span><b>'+(x.capture||0)+'টা</b></div>'
++(x.screenshot?'<a class="shotLink" href="'+x.screenshot+'" target="_blank">📸 স্ক্রিনশট দেখো</a>':'')
++'<p style="color:#00a152;font-weight:bold">✅ টাকা দেওয়া হইয়া গেছে</p></div>'}).join('');
+el('adminTrashList').innerHTML=trashHtml;
 }catch(e){}}
 async function declareWinner(no,joinId,ludo){
 if(!confirm('সত্যিই "'+ludo+'" কে ম্যাচ নং '+no+'-এর বিজয়ী ঘোষণা করবা?\n\nপ্রাইজের টাকা সাথে সাথে তার ব্যালেন্সে যাবে, আর ১০+ গুটি কাটা সবাই বোনাস পাবে। এইটা ফেরত নেওয়া যাবে না!'))return;
@@ -609,9 +670,9 @@ if(pr.error||!pr.data){alert('তথ্য পাওয়া যায় ন�
 saveProfileLocal(pr.data);
 if(pr.data.is_admin)startAdmin();else startApp();
 }catch(e){alert('নেট সমস্যা, আবার চেষ্টা করো')}finally{busy(btn,false)}}
-function startAdmin(){el('bottomNav').style.display='none';show('adminPage')}
-function startApp(){el('welcomeName').innerText=localStorage.getItem('name');document.querySelectorAll('.playerName').forEach(e=>e.innerText=localStorage.getItem('name'));el('profileMobile').innerText=localStorage.getItem('mobile');el('profileLudo').innerText=localStorage.getItem('ludoName');el('profileGmail').innerText=localStorage.getItem('gmail');el('bottomNav').style.display='flex';renderMatches();fetchJoins();renderHistory();renderTx();renderBalance();show('homePage')}
-async function logout(){try{await sb.auth.signOut()}catch(e){}localStorage.removeItem('loggedIn');joinedCache=[];el('bottomNav').style.display='none';show('loginPage')}
+function startAdmin(){el('bottomNav').style.display='none';startHeartbeat();show('adminPage')}
+function startApp(){el('welcomeName').innerText=localStorage.getItem('name');document.querySelectorAll('.playerName').forEach(e=>e.innerText=localStorage.getItem('name'));el('profileMobile').innerText=localStorage.getItem('mobile');el('profileLudo').innerText=localStorage.getItem('ludoName');el('profileGmail').innerText=localStorage.getItem('gmail');el('bottomNav').style.display='flex';startHeartbeat();renderMatches();fetchJoins();renderHistory();renderTx();renderBalance();show('homePage')}
+async function logout(){try{await sb.auth.signOut()}catch(e){}if(heartTimer)clearInterval(heartTimer);localStorage.removeItem('loggedIn');joinedCache=[];el('bottomNav').style.display='none';show('loginPage')}
 async function submitCode(btn){
 let code=val('roomCode');
 if(!code){alert('আগে রুম কোড লিখো!');return}
