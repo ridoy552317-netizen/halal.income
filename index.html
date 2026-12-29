@@ -320,10 +320,12 @@ function openPopup(title,text){el('popupTitle').innerText=title;el('popupText').
 function closePopup(){el('popup').style.display='none';show(popupGo);popupGo='walletPage'}
 function getTx(){try{let t=JSON.parse(localStorage.getItem('txData')||'[]');return Array.isArray(t)?t:[]}catch(e){return[]}}
 function saveTx(t){localStorage.setItem('txData',JSON.stringify(t))}
-function addTx(type,method,amount,number,extra){
-let t=getTx();
-t.push({id:Date.now(),type:type,method:method,amount:amount,number:number,extra:extra||'',status:'Pending',time:new Date().toLocaleString('bn-BD'),user:localStorage.getItem('name')||'',mobile:localStorage.getItem('mobile')||''});
-saveTx(t);renderTx()}
+async function addTx(type,method,amount,number,extra){
+let u=await sb.auth.getUser();
+if(!u.data.user)throw new Error('আগে লগইন করো');
+let r=await sb.from('transactions').insert({user_id:u.data.user.id,type:type,method:method,amount:Number(amount),number:number,extra:extra||''});
+if(r.error)throw r.error;
+await renderTx()}
 function txCard(x,admin){
 let isDep=x.type=='জমা';
 let tag=x.status=='Approve'?'tagWin':x.status=='Reject'?'tagLose':'tagRun';
@@ -335,14 +337,17 @@ return '<div class="card '+(isDep?'txDep':'txWit')+'"><div class="matchTop"><b>'
 +'<div class="row" style="border:0"><span>পরিমাণ</span><span class="txAmount" style="color:'+(isDep?'#00a152':'#e94560')+'">'+(isDep?'+':'-')+' ৳'+x.amount+'</span></div><small style="color:#888">🕐 '+x.time+'</small>'
 +(admin&&x.status=='Pending'?'<div class="adminBtns"><button class="approveBtn" onclick="adminAction('+x.id+',\'Approve\')">✅ Approve</button><button class="rejectBtn" onclick="adminAction('+x.id+',\'Reject\')">❌ Reject</button></div>':'')
 +'</div>'}
-function renderTx(){
+async function renderTx(){
 try{
-let t=getTx();
+let r=await sb.from('transactions').select('*').order('id',{ascending:false});
+if(r.error)return;
+let t=r.data;
+t.forEach(x=>x.time=new Date(x.created_at).toLocaleString('bn-BD'));
 el('txPending').innerText=t.filter(x=>x.status=='Pending').length;
 el('txApprove').innerText=t.filter(x=>x.status=='Approve').length;
 el('txReject').innerText=t.filter(x=>x.status=='Reject').length;
 if(t.length==0){el('txList').innerHTML='<div class="card empty"><div class="big">🧾</div><h3>এখনো কোনো লেনদেন নাই</h3><p>জমা বা উত্তোলন করলেই ওইটা এখানে চলে আসবে</p></div>';return}
-el('txList').innerHTML=t.slice().reverse().map(x=>txCard(x,false)).join('');
+el('txList').innerHTML=t.map(x=>txCard(x,false)).join('');
 }catch(e){}}
 function renderAdmin(){
 let t=getTx();
@@ -376,29 +381,33 @@ el('depPayInfo').innerText=depMethod+' • Send Money • ৳'+amount;
 el('depPayMethod').innerText=depMethod;el('depPayAmount').innerText='৳'+amount;
 show('depositPayPage')})}
 function copyNumber(btn){navigator.clipboard.writeText(el('payNumber').innerText);btn.innerText='✅ কপি হইছে!';setTimeout(()=>btn.innerText='📋 নম্বর কপি করো',1500)}
-function submitDeposit(btn){
+async function submitDeposit(btn){
 let trx=val('trxId'),sender=val('senderNumber'),amount=val('depAmount');
 if(!trx){alert('আগে Transaction ID দাও!');return}
 if(!sender){alert('যেই নম্বর থেকে টাকা পাঠাইছো ওইটা দাও!');return}
-loading(btn,function(){
-addTx('জমা',depMethod,amount,sender,trx);
+busy(btn,true);
+try{
+await addTx('জমা',depMethod,amount,sender,trx);
 popupGo='walletPage';
 openPopup('জমার আবেদন সফল! 🎉','আপনার <b>৳'+amount+'</b> টাকার জমার আবেদনটি গ্রহণ করা হয়েছে।<br><br>'+depMethod+' • Transaction ID: <b>'+trx+'</b><br><br>⏳ যাচাই শেষে ব্যালেন্সে টাকা যোগ করা হবে।<br>History-তে গিয়ে স্ট্যাটাস দেখতে পারো।');
-el('trxId').value='';el('senderNumber').value=''})}
+el('trxId').value='';el('senderNumber').value='';
+}catch(e){alert('আবেদন যায় নাই: '+e.message)}finally{busy(btn,false)}}
 function calcWithdraw(){
 let a=Number(val('witAmount'))||0,charge=Math.round(a*5/100);
 el('calcAmount').innerText='৳'+a;el('calcCharge').innerText='- ৳'+charge;el('calcGet').innerText='৳'+(a-charge)}
-function submitWithdraw(btn){
+async function submitWithdraw(btn){
 let number=val('witNumber'),amount=val('witAmount');
 if(!witMethod){alert('আগে বিকাশ নাকি নগদ, মেথড সিলেক্ট করো!');return}
 if(!number){alert('তোমার বিকাশ / নগদ নম্বর দাও!');return}
 if(!amount||Number(amount)<100){alert('সর্বনিম্ন ১০০ টাকা উত্তোলন করতে হবে!');return}
 let a=Number(amount),charge=Math.round(a*5/100),get=a-charge;
-loading(btn,function(){
-addTx('উত্তোলন',witMethod,a,number,'');
+busy(btn,true);
+try{
+await addTx('উত্তোলন',witMethod,a,number,'');
 popupGo='walletPage';
 openPopup('উত্তোলনের আবেদন সফল! 🎉','আপনার <b>৳'+a+'</b> টাকার উত্তোলনের আবেদনটি গ্রহণ করা হয়েছে।<br><br>'+witMethod+' • '+number+'<br>৫% চার্জ (৳'+charge+') কেটে তুমি পাবা <b>৳'+get+'</b><br><br>⏳ যাচাই শেষে টাকা পাঠিয়ে দেওয়া হবে।<br>History-তে গিয়ে স্ট্যাটাস দেখতে পারো।');
-el('witAmount').value='';calcWithdraw()})}
+el('witAmount').value='';calcWithdraw();
+}catch(e){alert('আবেদন যায় নাই: '+e.message)}finally{busy(btn,false)}}
 function getHistory(){try{let h=JSON.parse(localStorage.getItem('myMatches')||'[]');return Array.isArray(h)?h:[]}catch(e){return[]}}
 function saveHistory(h){localStorage.setItem('myMatches',JSON.stringify(h));renderHistory()}
 function renderHistory(){
