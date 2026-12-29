@@ -376,12 +376,11 @@ async function adminAction(id,status){
 let x=adminTx.find(i=>i.id==id);
 if(!x||x.status!='Pending')return;
 try{
-if(status=='Approve'){
+let amt=Number(x.amount);
+if((status=='Approve'&&x.type=='জমা')||(status=='Reject'&&x.type!='জমা')){
 let pr=await sb.from('profiles').select('balance').eq('id',x.user_id).single();
-let bal=Number(pr.data.balance||0),amt=Number(x.amount);
-if(x.type!='জমা'&&bal<amt){alert('⚠️ ইউজারের ব্যালেন্সে এত টাকা নাই! ব্যালেন্স: ৳'+bal);return}
-let nb=x.type=='জমা'?bal+amt:bal-amt;
-let up=await sb.from('profiles').update({balance:nb}).eq('id',x.user_id);
+let bal=Number(pr.data.balance||0);
+let up=await sb.from('profiles').update({balance:bal+amt}).eq('id',x.user_id);
 if(up.error)throw up.error}
 let r=await sb.from('transactions').update({status:status}).eq('id',id);
 if(r.error)throw r.error;
@@ -419,13 +418,16 @@ let number=val('witNumber'),amount=val('witAmount');
 if(!witMethod){alert('আগে বিকাশ নাকি নগদ, মেথড সিলেক্ট করো!');return}
 if(!number){alert('তোমার বিকাশ / নগদ নম্বর দাও!');return}
 if(!amount||Number(amount)<100){alert('সর্বনিম্ন ১০০ টাকা উত্তোলন করতে হবে!');return}
+await fetchBalance();
 if(Number(amount)>getBalance()){alert('⚠️ তোমার ব্যালেন্সে এত টাকা নাই! ব্যালেন্স: ৳'+getBalance());return}
 let a=Number(amount),charge=Math.round(a*5/100),get=a-charge;
 busy(btn,true);
 try{
-await addTx('উত্তোলন',witMethod,a,number,'');
+let r=await sb.rpc('withdraw_request',{p_method:witMethod,p_amount:a,p_number:number});
+if(r.error)throw r.error;
+await fetchBalance();await renderTx();
 popupGo='walletPage';
-openPopup('উত্তোলনের আবেদন সফল! 🎉','আপনার <b>৳'+a+'</b> টাকার উত্তোলনের আবেদনটি গ্রহণ করা হয়েছে।<br><br>'+witMethod+' • '+number+'<br>৫% চার্জ (৳'+charge+') কেটে তুমি পাবা <b>৳'+get+'</b><br><br>⏳ যাচাই শেষে টাকা পাঠিয়ে দেওয়া হবে।<br>History-তে গিয়ে স্ট্যাটাস দেখতে পারো।');
+openPopup('উত্তোলনের আবেদন সফল! 🎉','আপনার <b>৳'+a+'</b> টাকার উত্তোলনের আবেদনটি গ্রহণ করা হয়েছে।<br><br>'+witMethod+' • '+number+'<br>৫% চার্জ (৳'+charge+') কেটে তুমি পাবা <b>৳'+get+'</b><br><br>💰 ব্যালেন্স থেকে ৳'+a+' কেটে নেওয়া হইছে।<br>⏳ যাচাই শেষে টাকা পাঠিয়ে দেওয়া হবে।<br>History-তে গিয়ে স্ট্যাটাস দেখতে পারো।');
 el('witAmount').value='';calcWithdraw();
 }catch(e){alert('আবেদন যায় নাই: '+e.message)}finally{busy(btn,false)}}
 function getHistory(){try{let h=JSON.parse(localStorage.getItem('myMatches')||'[]');return Array.isArray(h)?h:[]}catch(e){return[]}}
