@@ -240,7 +240,6 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 <div class="stat"><b id="adApprove" style="color:#00c853">0</b><span>✅ Approve</span></div>
 <div class="stat"><b id="adReject" style="color:#e94560">0</b><span>❌ Reject</span></div>
 </div>
-<div class="card"><div class="row" style="border:0"><span>💰 ইউজারের ব্যালেন্স</span><b class="balanceText">৳0</b></div></div>
 <h3>💸 জমা / উত্তোলনের আবেদন</h3>
 <div id="adminTxList"></div>
 <h3>🎮 ম্যাচে জয়েন করা প্লেয়ার</h3>
@@ -252,12 +251,17 @@ input{width:100%;padding:14px;border-radius:12px;border:2px solid #d9eadf;font-s
 const sb=supabase.createClient('https://trqkojmyptuhkuazrlee.supabase.co','sb_publishable_5pQIrfZ_qdtlEie5s3opEA_llEeVs43');
 function el(id){return document.getElementById(id)}
 function val(id){let e=el(id);return e&&e.value?String(e.value).trim():''}
-let result='',currentId=null,depMethod='',witMethod='',popupGo='walletPage',selMatch=null;
+let result='',currentId=null,depMethod='',witMethod='',popupGo='walletPage',selMatch=null,adminTx=[];
 let ADMIN_GMAIL='salam8644664@gmail.com';
-let ADMIN_PASS='nafiz18';
 function getBalance(){return Number(localStorage.getItem('balance')||0)}
 function setBalance(b){localStorage.setItem('balance',b);renderBalance()}
 function renderBalance(){document.querySelectorAll('.balanceText').forEach(e=>e.innerText='৳ '+getBalance())}
+async function fetchBalance(){
+try{
+let u=await sb.auth.getUser();if(!u.data.user)return;
+let pr=await sb.from('profiles').select('balance').eq('id',u.data.user.id).single();
+if(pr.data)setBalance(Number(pr.data.balance||0));
+}catch(e){}}
 let matches=[
 {no:1,entry:10,prize:25,bonus:2,after:30*60},
 {no:2,entry:20,prize:50,bonus:5,after:60*60},
@@ -318,8 +322,6 @@ popupGo='homePage';
 openPopup('সাকসেস! 🎉','তুমি সফলভাবে <b>ম্যাচ নং '+selMatch.no+'</b>-এ জয়েন করছো!<br><br>🎮 Ludo King নাম: <b>'+ludo+'</b><br>এন্ট্রি ৳'+selMatch.entry+' | প্রাইজ ৳'+selMatch.prize+'<br><br>🔴 গেম শুরুর ৪-৫ মিনিট আগে প্রথম জয়েন করা লোককে রুম বানাতে দেওয়া হবে এবং রুম কোড দেওয়া হবে।')})}
 function openPopup(title,text){el('popupTitle').innerText=title;el('popupText').innerHTML=text;el('popup').style.display='flex'}
 function closePopup(){el('popup').style.display='none';show(popupGo);popupGo='walletPage'}
-function getTx(){try{let t=JSON.parse(localStorage.getItem('txData')||'[]');return Array.isArray(t)?t:[]}catch(e){return[]}}
-function saveTx(t){localStorage.setItem('txData',JSON.stringify(t))}
 async function addTx(type,method,amount,number,extra){
 let u=await sb.auth.getUser();
 if(!u.data.user)throw new Error('আগে লগইন করো');
@@ -332,6 +334,7 @@ let tag=x.status=='Approve'?'tagWin':x.status=='Reject'?'tagLose':'tagRun';
 let icon=x.status=='Approve'?'✅':x.status=='Reject'?'❌':'⏳';
 return '<div class="card '+(isDep?'txDep':'txWit')+'"><div class="matchTop"><b>'+(isDep?'➕ জমা (Deposit)':'➖ উত্তোলন (Withdraw)')+'</b><span class="tag '+tag+'">'+icon+' '+x.status+'</span></div>'
 +(admin&&x.user?'<div class="row"><span>👤 ইউজার</span><b>'+x.user+' ('+(x.mobile||'')+')</b></div>':'')
++(admin&&x.userBalance!==undefined?'<div class="row"><span>💰 ইউজারের ব্যালেন্স</span><b>৳'+x.userBalance+'</b></div>':'')
 +'<div class="row"><span>মেথড</span><b>'+x.method+'</b></div><div class="row"><span>নম্বর</span><b>'+x.number+'</b></div>'
 +(x.extra?'<div class="row"><span>Transaction ID</span><b>'+x.extra+'</b></div>':'')
 +'<div class="row" style="border:0"><span>পরিমাণ</span><span class="txAmount" style="color:'+(isDep?'#00a152':'#e94560')+'">'+(isDep?'+':'-')+' ৳'+x.amount+'</span></div><small style="color:#888">🕐 '+x.time+'</small>'
@@ -349,26 +352,42 @@ el('txReject').innerText=t.filter(x=>x.status=='Reject').length;
 if(t.length==0){el('txList').innerHTML='<div class="card empty"><div class="big">🧾</div><h3>এখনো কোনো লেনদেন নাই</h3><p>জমা বা উত্তোলন করলেই ওইটা এখানে চলে আসবে</p></div>';return}
 el('txList').innerHTML=t.map(x=>txCard(x,false)).join('');
 }catch(e){}}
-function renderAdmin(){
-let t=getTx();
+async function renderAdmin(){
+try{
+let r=await sb.from('transactions').select('*').order('id',{ascending:false});
+let pr=await sb.from('profiles').select('id,name,mobile,balance');
+let users={};
+(pr.data||[]).forEach(p=>users[p.id]=p);
+let t=r.data||[];
+t.forEach(function(x){
+x.time=new Date(x.created_at).toLocaleString('bn-BD');
+let u=users[x.user_id];
+x.user=u?u.name:'';x.mobile=u?u.mobile:'';x.userBalance=u?Number(u.balance||0):0});
+adminTx=t;
 el('adPending').innerText=t.filter(x=>x.status=='Pending').length;
 el('adApprove').innerText=t.filter(x=>x.status=='Approve').length;
 el('adReject').innerText=t.filter(x=>x.status=='Reject').length;
-renderBalance();
-el('adminTxList').innerHTML=t.length==0?'<div class="card empty"><div class="big">💸</div><h3>কোনো আবেদন নাই</h3><p>কেউ জমা বা উত্তোলন করলে এখানে আসবে</p></div>':t.slice().reverse().map(x=>txCard(x,true)).join('');
+el('adminTxList').innerHTML=t.length==0?'<div class="card empty"><div class="big">💸</div><h3>কোনো আবেদন নাই</h3><p>কেউ জমা বা উত্তোলন করলে এখানে আসবে</p></div>':t.map(x=>txCard(x,true)).join('');
+}catch(e){}
 let h=getHistory();
 el('adminMatchList').innerHTML=h.length==0?'<div class="card empty"><div class="big">🎮</div><h3>কেউ ম্যাচে জয়েন করে নাই</h3></div>':h.slice().reverse().map(function(x){
 return '<div class="card hist"><div class="matchTop"><b>🎲 ম্যাচ নং '+(x.no||'-')+'</b><span class="tag tagRun">⏳ '+x.status+'</span></div><div class="row"><span>👤 প্লেয়ার</span><b>'+(localStorage.getItem('name')||'')+'</b></div><div class="row"><span>🎮 Ludo King নাম</span><b>'+(localStorage.getItem('ludoName')||'')+'</b></div><div class="row" style="border:0"><span>এন্ট্রি / প্রাইজ</span><b>৳'+x.entry+' / ৳'+x.prize+'</b></div><small style="color:#888">🕐 '+x.time+'</small></div>'}).join('')}
-function adminAction(id,status){
-let t=getTx(),x=t.find(i=>i.id==id);
+async function adminAction(id,status){
+let x=adminTx.find(i=>i.id==id);
 if(!x||x.status!='Pending')return;
+try{
 if(status=='Approve'){
-if(x.type=='জমা')setBalance(getBalance()+Number(x.amount));
-else{
-if(getBalance()<Number(x.amount)){alert('⚠️ ইউজারের ব্যালেন্সে এত টাকা নাই! ব্যালেন্স: ৳'+getBalance());return}
-setBalance(getBalance()-Number(x.amount))}}
-x.status=status;saveTx(t);renderTx();renderAdmin();
-alert(status=='Approve'?'✅ Approve করা হইছে!':'❌ Reject করা হইছে!')}
+let pr=await sb.from('profiles').select('balance').eq('id',x.user_id).single();
+let bal=Number(pr.data.balance||0),amt=Number(x.amount);
+if(x.type!='জমা'&&bal<amt){alert('⚠️ ইউজারের ব্যালেন্সে এত টাকা নাই! ব্যালেন্স: ৳'+bal);return}
+let nb=x.type=='জমা'?bal+amt:bal-amt;
+let up=await sb.from('profiles').update({balance:nb}).eq('id',x.user_id);
+if(up.error)throw up.error}
+let r=await sb.from('transactions').update({status:status}).eq('id',id);
+if(r.error)throw r.error;
+await renderAdmin();
+alert(status=='Approve'?'✅ Approve করা হইছে!':'❌ Reject করা হইছে!');
+}catch(e){alert('হয় নাই: '+e.message)}}
 function selMethod(type,name){
 if(type=='dep'){depMethod=name;el('depBkash').classList.toggle('sel',name=='বিকাশ');el('depNagad').classList.toggle('sel',name=='নগদ')}
 else{witMethod=name;el('witBkash').classList.toggle('sel',name=='বিকাশ');el('witNagad').classList.toggle('sel',name=='নগদ')}}
@@ -400,6 +419,7 @@ let number=val('witNumber'),amount=val('witAmount');
 if(!witMethod){alert('আগে বিকাশ নাকি নগদ, মেথড সিলেক্ট করো!');return}
 if(!number){alert('তোমার বিকাশ / নগদ নম্বর দাও!');return}
 if(!amount||Number(amount)<100){alert('সর্বনিম্ন ১০০ টাকা উত্তোলন করতে হবে!');return}
+if(Number(amount)>getBalance()){alert('⚠️ তোমার ব্যালেন্সে এত টাকা নাই! ব্যালেন্স: ৳'+getBalance());return}
 let a=Number(amount),charge=Math.round(a*5/100),get=a-charge;
 busy(btn,true);
 try{
@@ -430,10 +450,12 @@ document.querySelectorAll('.topNav span').forEach(n=>n.classList.remove('active'
 let nav=el('nav-'+id);if(nav)nav.classList.add('active');
 if(id=='depositPage'||id=='depositPayPage'||id=='withdrawPage')el('nav-walletPage').classList.add('active');
 if(id=='matchPage'||id=='resultPage'||id=='rulesPage')el('nav-homePage').classList.add('active');
-if(id=='myMatchPage')renderHistory();if(id=='historyPage')renderTx();if(id=='homePage')renderMatches();if(id=='adminPage')renderAdmin();renderBalance()}
+if(id=='myMatchPage')renderHistory();if(id=='historyPage')renderTx();if(id=='homePage')renderMatches();if(id=='adminPage')renderAdmin();
+renderBalance();
+if(id=='homePage'||id=='walletPage'||id=='profilePage')fetchBalance()}
 function loading(btn,work){let old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';setTimeout(()=>{btn.disabled=false;btn.innerHTML=old;work()},1500)}
 function busy(btn,on){if(on){btn.dataset.old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spinner"></span>'}else{btn.disabled=false;btn.innerHTML=btn.dataset.old||btn.innerHTML}}
-function saveProfileLocal(p){localStorage.setItem('name',p.name||'');localStorage.setItem('mobile',p.mobile||'');localStorage.setItem('gmail',p.gmail||'');localStorage.setItem('ludoName',p.ludo||'');localStorage.setItem('loggedIn','1');localStorage.removeItem('adminLoggedIn')}
+function saveProfileLocal(p){localStorage.setItem('name',p.name||'');localStorage.setItem('mobile',p.mobile||'');localStorage.setItem('gmail',p.gmail||'');localStorage.setItem('ludoName',p.ludo||'');localStorage.setItem('balance',Number(p.balance||0));localStorage.setItem('loggedIn','1')}
 async function register(btn){
 let name=val('regName'),mobile=val('regMobile'),ludo=val('regLudoName'),gmail=val('regGmail').toLowerCase(),pass=val('regPass'),pass2=val('regPass2');
 if(!name){alert('তোমার নাম দাও নাই!');return}
@@ -453,43 +475,42 @@ let r=await sb.auth.signUp({email:gmail,password:pass});
 if(r.error){alert(r.error.message.includes('already')?'এই Gmail দিয়ে আগেই অ্যাকাউন্ট খোলা আছে! লগইন করো':'রেজিস্ট্রেশন হয় নাই: '+r.error.message);return}
 let user=r.data.user;
 if(!user){alert('রেজিস্ট্রেশন হয় নাই, আবার চেষ্টা করো');return}
-let p={id:user.id,contact:mobile,name:name,mobile:mobile,ludo:ludo,gmail:gmail};
+let p={id:user.id,contact:mobile,name:name,mobile:mobile,ludo:ludo,gmail:gmail,balance:0};
 let ins=await sb.from('profiles').insert(p);
 if(ins.error){alert('অ্যাকাউন্ট হইছে কিন্তু তথ্য জমা হয় নাই: '+ins.error.message);return}
-localStorage.removeItem('myMatches');localStorage.removeItem('txData');localStorage.removeItem('joinedNos');localStorage.setItem('balance','0');
+localStorage.removeItem('myMatches');localStorage.removeItem('joinedNos');
 saveProfileLocal(p);startApp();
 }catch(e){alert('নেট সমস্যা, আবার চেষ্টা করো')}finally{busy(btn,false)}}
 async function login(btn){
 let id=val('loginMobile'),pass=val('loginPass');
 if(!id){alert('মোবাইল নম্বর / Gmail দাও নাই!');return}
 if(!pass){alert('পাসওয়ার্ড দাও নাই!');return}
-if(id.toLowerCase()==ADMIN_GMAIL){
-if(pass!=ADMIN_PASS){alert('পাসওয়ার্ড ভুল!');return}
-loading(btn,function(){localStorage.setItem('adminLoggedIn','1');localStorage.removeItem('loggedIn');startAdmin()});
-return}
 busy(btn,true);
 try{
+let email=id.toLowerCase();
+if(email!=ADMIN_GMAIL){
 let em=await sb.rpc('email_by_contact',{c:id});
 if(!em.data){alert('এই নম্বর / Gmail দিয়ে কোনো অ্যাকাউন্ট নাই! আগে রেজিস্ট্রেশন করো');return}
-let r=await sb.auth.signInWithPassword({email:em.data,password:pass});
+email=em.data}
+let r=await sb.auth.signInWithPassword({email:email,password:pass});
 if(r.error){alert('পাসওয়ার্ড ভুল!');return}
 let pr=await sb.from('profiles').select('*').eq('id',r.data.user.id).single();
 if(pr.error||!pr.data){alert('তথ্য পাওয়া যায় নাই, আবার চেষ্টা করো');return}
-saveProfileLocal(pr.data);startApp();
+saveProfileLocal(pr.data);
+if(pr.data.is_admin)startAdmin();else startApp();
 }catch(e){alert('নেট সমস্যা, আবার চেষ্টা করো')}finally{busy(btn,false)}}
-function startAdmin(){el('bottomNav').style.display='none';renderAdmin();renderBalance();show('adminPage')}
+function startAdmin(){el('bottomNav').style.display='none';show('adminPage')}
 function startApp(){el('welcomeName').innerText=localStorage.getItem('name');document.querySelectorAll('.playerName').forEach(e=>e.innerText=localStorage.getItem('name'));el('profileMobile').innerText=localStorage.getItem('mobile');el('profileLudo').innerText=localStorage.getItem('ludoName');el('profileGmail').innerText=localStorage.getItem('gmail');el('bottomNav').style.display='flex';renderMatches();renderHistory();renderTx();renderBalance();show('homePage')}
 async function logout(){try{await sb.auth.signOut()}catch(e){}localStorage.removeItem('loggedIn');localStorage.removeItem('adminLoggedIn');el('bottomNav').style.display='none';show('loginPage')}
 function submitCode(btn){if(!val('roomCode')){alert('আগে রুম কোড লিখো!');return}loading(btn,()=>show('matchPage'))}
 function setResult(r){result=r;el('myResult').innerText='তুমি সিলেক্ট করছো: আমি '+r}
 function submitResult(btn){if(!result){alert('আগে বলো জিতছো নাকি হারছো!');return}loading(btn,function(){let h=getHistory();let x=h.find(m=>m.id==currentId);if(x)x.status=result;saveHistory(h);result='';el('myResult').innerText='';show('myMatchPage')})}
-renderMatches();renderHistory();renderTx();renderBalance();
-if(localStorage.getItem('adminLoggedIn')=='1'){startAdmin()}
-else{sb.auth.getSession().then(async function(r){
+renderMatches();renderHistory();renderBalance();
+sb.auth.getSession().then(async function(r){
 let s=r.data&&r.data.session;
 if(!s)return;
 let pr=await sb.from('profiles').select('*').eq('id',s.user.id).single();
-if(pr.data){saveProfileLocal(pr.data);startApp()}
-}).catch(function(){})}
+if(pr.data){saveProfileLocal(pr.data);if(pr.data.is_admin)startAdmin();else startApp()}
+}).catch(function(){});
 setTimeout(()=>el('splash').classList.add('hide'),3000);
 </script></body></html>
